@@ -1,0 +1,70 @@
+name: PFarma Holiday 2026-27 — render original social media
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/generate_holiday_2026.py"
+      - ".github/workflows/generate-holiday-2026.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: pfarma-holiday-media
+  cancel-in-progress: false
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Generate original JPGs with fixed Pillow
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check "Pillow==11.3.0"
+          python tools/generate_holiday_2026.py
+          test "$(find media/holiday-2026-27 -maxdepth 1 -name '*.jpg' | wc -l)" -eq 17
+      - name: Commit only public original graphic files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "pfarma-holiday-creative[bot]"
+          git config user.email "pfarma-holiday-creative@users.noreply.github.com"
+          git add media/holiday-2026-27/
+          if ! git diff --cached --quiet; then
+            git commit -m "media: 17 original PFarma festive designs, no private data"
+            for attempt in 1 2 3 4; do
+              git pull --rebase origin main
+              if git push origin HEAD:main; then break; fi
+              if [ "$attempt" = 4 ]; then exit 1; fi
+              sleep 3
+            done
+          fi
+      - name: Verify public GitHub Pages JPEG assets
+        run: |
+          python - <<'PY'
+          import json,time,urllib.request,urllib.error
+          from pathlib import Path
+          import sys
+          sys.path.insert(0,"tools")
+          # The rendered file list is also the authoritative asset allowlist.
+          names=[p.name for p in Path("media/holiday-2026-27").glob("*.jpg")]
+          assert len(names)==17
+          base="https://giovannifidel-collab.github.io/-pfarma-reel-media/media/holiday-2026-27/"
+          remaining=set(names)
+          for attempt in range(45):
+            for name in list(remaining):
+              try:
+                request=urllib.request.Request(base+name,headers={"Range":"bytes=0-8","Cache-Control":"no-cache"})
+                with urllib.request.urlopen(request,timeout=12) as response:
+                  if response.status in (200,206) and response.read(3)==b"\\xff\\xd8\\xff" and "image/jpeg" in response.headers.get("Content-Type",""):
+                    print("PUBLIC_JPEG_VERIFIED",name)
+                    remaining.remove(name)
+              except (OSError,ValueError,urllib.error.URLError):pass
+            if not remaining:break
+            time.sleep(5)
+          if remaining:raise SystemExit("PAGE_MEDIA_NOT_VERIFIED "+",".join(sorted(remaining)))
+          print("ALL_17_PUBLIC_JPEGS_VERIFIED")
+          PY
