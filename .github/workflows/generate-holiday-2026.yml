@@ -42,7 +42,7 @@ jobs:
               sleep 3
             done
           fi
-      - name: Verify public GitHub Pages JPEG assets
+      - name: Verify original public JPEGs from canonical GitHub raw URLs
         run: |
           python - <<'PY'
           import json,time,urllib.request,urllib.error
@@ -52,9 +52,9 @@ jobs:
           # The rendered file list is also the authoritative asset allowlist.
           names=[p.name for p in Path("media/holiday-2026-27").glob("*.jpg")]
           assert len(names)==17
-          base="https://giovannifidel-collab.github.io/-pfarma-reel-media/media/holiday-2026-27/"
+          base="https://raw.githubusercontent.com/giovannifidel-collab/-pfarma-reel-media/main/media/holiday-2026-27/"
           remaining=set(names)
-          for attempt in range(45):
+          for attempt in range(12):
             for name in list(remaining):
               try:
                 request=urllib.request.Request(base+name,headers={"Range":"bytes=0-8","Cache-Control":"no-cache"})
@@ -65,6 +65,6 @@ jobs:
               except (OSError,ValueError,urllib.error.URLError):pass
             if not remaining:break
             time.sleep(5)
-          if remaining:raise SystemExit("PAGE_MEDIA_NOT_VERIFIED "+",".join(sorted(remaining)))
-          print("ALL_17_PUBLIC_JPEGS_VERIFIED")
+          if remaining:raise SystemExit("RAW_MEDIA_NOT_VERIFIED "+",".join(sorted(remaining)))
+          print("ALL_17_PUBLIC_RAW_JPEGS_VERIFIED")
           PY
