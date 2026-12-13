@@ -59,7 +59,7 @@ jobs:
               try:
                 request=urllib.request.Request(base+name,headers={"Range":"bytes=0-8","Cache-Control":"no-cache"})
                 with urllib.request.urlopen(request,timeout=12) as response:
-                  if response.status in (200,206) and response.read(3)==b"\\xff\\xd8\\xff" and "image/jpeg" in response.headers.get("Content-Type",""):
+                  if response.status in (200,206) and response.read(3)==bytes([255,216,255]) and "image/jpeg" in response.headers.get("Content-Type",""):
                     print("PUBLIC_JPEG_VERIFIED",name)
                     remaining.remove(name)
               except (OSError,ValueError,urllib.error.URLError):pass
